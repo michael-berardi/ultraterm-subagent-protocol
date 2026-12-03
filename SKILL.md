@@ -4,16 +4,14 @@ description: Use at the start of every nontrivial task and whenever deciding whe
 license: MIT
 metadata:
   acronym: USAP
-  version: 1.8.0
+  version: 1.9.0
 ---
 
 # UltraTerm Subagent Protocol (USAP)
 
-The primary agent is the orchestrator. It owns interpretation, decomposition, cross-task contracts, consequential judgment, integration, verification, and the final answer. Subagents are bounded execution capacity, not replacement orchestrators.
+The primary agent is the orchestrator: it owns interpretation, decomposition, cross-task contracts, consequential judgment, integration, verification, and the final answer. Subagents are bounded execution capacity, not replacement orchestrators.
 
 ## Start-of-task routing pass
-
-Before acting on a nontrivial task:
 
 1. Identify the deliverable and hard acceptance criteria.
 2. Draw the dependency boundary: which leaves are independent now, which require earlier output, and which touch shared mutable state.
@@ -21,23 +19,23 @@ Before acting on a nontrivial task:
 4. Pick the most specific available agent and the cheapest model tier that can finish the leaf reliably.
 5. Dispatch independent leaves together in one batch, as wide as host capacity allows.
 
-Do not delegate top-level decomposition. The primary has the user context; a blank agent does not. Delegate a competing local design only when tradeoffs genuinely benefit from another view.
+Do not delegate top-level decomposition (only the primary holds user context); delegate a competing local design only when tradeoffs need another view.
 
 ## Adaptive concurrency
 
-Batch width is the number of leaves independent right now, never a fixed number; where the host supports intra-batch dependencies, one batch may also attach bounded downstream leaves (such as a verifier waiting on an author) that stay queued until their predecessors finish.
+Batch width is the leaves independent now, never a fixed number; where the host supports intra-batch dependencies, attach bounded downstream leaves (such as a verifier waiting on an author) that queue until predecessors finish.
 
 - **0 agents:** one known edit, one answer, or tightly coupled work.
 - **1–2 agents:** bounded research, one implementation leaf, or one independent review.
 - **3 or more agents:** one per disjoint file set, subsystem, audit, or evidence source. Twenty independent repositories are twenty leaves in one batch.
 
-Never exceed host capacity: its agent limits, provider rate limits, and the machine. Let the host queue what it cannot start; with no queue, send what it accepts and the rest next batch. When a provider refuses requests, send fewer until it recovers. Never pad a batch or trim it to a habit.
+Never exceed host capacity: agent limits, provider rate limits, and the machine — including sibling terminals or sessions sharing the same machine. Let the host queue excess leaves rather than re-dispatching duplicates; without a queue, send what fits and the rest next batch. When a provider throttles, send fewer until it recovers. Never pad a batch or trim it to a habit.
 
-More agents increase token use and coordination cost. Parallelism is useful only when leaves can proceed without waiting, editing the same files, or contending for the same scarce resource.
+More agents raise token and coordination cost; parallelize only when leaves need not wait, edit the same files, or contend for a scarce resource.
 
 ## Capability routing
 
-Use names available in the host; map them to these classes:
+Map host agent names to these classes:
 
 | Work | Route |
 |---|---|
@@ -47,54 +45,48 @@ Use names available in the host; map them to these classes:
 | Architecture, security, difficult debugging, consequential review, visual judgment | quality worker or frontier specialist |
 | Synthesis, integration, final verification | primary orchestrator |
 
-Free or weak models never own security decisions, legal decisions, ambiguous architecture, user-facing creative judgment, or an unverified critical path. The primary verifies any free-model finding before use.
+Free or weak models never own security, legal, ambiguous architecture, user-facing creative judgment, or an unverified critical path; the primary verifies every free-model finding before use.
 
-Turn count and rework matter more than token price. A cheap worker that needs repeated correction costs more than a standard worker that finishes once. Escalate capability when ambiguity, blast radius, or failed attempts rise.
+Turn count and rework outweigh token price: escalate capability when ambiguity, blast radius, or failed attempts rise.
 
 ## Dispatch contract
 
-Every batch defines shared state once:
+Define shared batch state once and each leaf concisely:
 
 ```text
-Goal: the batch outcome
-Constraints: invariants, non-goals, safety rules, validation ownership
-Contract: interfaces one leaf produces and another consumes
-```
-
-Every leaf defines:
-
-```text
-Target: exact files, symbols, question, or subsystem; explicit non-goals
-Change: concrete operations or evidence to collect
-Acceptance: observable output and required report shape
+Batch — Goal: outcome
+        Constraints: invariants, non-goals, safety rules, validation ownership
+        Contract: interfaces one leaf produces and another consumes
+Leaf  — Target: exact files, symbols, question, or subsystem; non-goals
+        Change: concrete operations or evidence to collect
+        Acceptance: observable output and required report shape
 ```
 
 Also state:
 
-- explicit edit and shell permissions; omit writable paths for read-only leaves;
-- exclusive file or subsystem ownership;
-- that it must not broaden scope or spawn children;
-- that it must skip project-wide builds, linters, and test suites; the primary validates once after integration;
-- the concise return contract: evidence, changed paths, risks, and focused checks.
+- explicit edit and shell permissions; omit writable paths for read-only leaves, and declare read-only artifact roots when evidence sits outside the workspace (never combined with write ownership);
+- exclusive file or subsystem ownership; must not broaden scope or spawn children;
+- skip project-wide builds, linters, and test suites; the primary validates once after integration;
+- concise return contract: evidence, changed paths, risks, and focused checks.
 
-Pass large context through files or artifacts. Do not paste session history. Where the host maintains an indexed run log or message board and the recipient can read it, cite sequence references (`#seq`) instead of copying long worker reports; otherwise pass a file or short summary. Give a fresh agent only the task, relevant decisions, interfaces, and constraints.
+Pass large context via files or artifacts, not pasted history. Where the host maintains an indexed run log or message board and the recipient can read it, cite `#seq` references instead of copying reports; otherwise pass a file or short summary.
 
 ## Coordination rules
 
-- One writer owns each file or irreducible shared boundary.
-- Parallel read-only work is safe; parallel write-heavy work needs disjoint ownership. Where the host supports worktree isolation in git repositories, isolate multi-writer batches into automatic per-task worktrees outside the repository tree while single-writer and read-only leaves stay shared; worktrees do not relax disjoint file ownership, dirty or partial worktrees stay intact for inspection, the primary reviews and merges returned branch receipts, and the host never auto-pushes.
-- A leaf that needs another leaf's output waits for it; one that needs only an interface pinned in the batch Contract is independent. Parallelize DAG siblings, not the dependency chain. Where the host supports intra-batch dependencies, express a bounded acyclic handoff (such as author -> verifier) inside one batch with auto-forwarded predecessor pointers and a budget covering the full chain; unbounded peer ping-pong loops are forbidden, failed dependencies settle dependents cleanly, and the primary keeps final judgment.
-- Use peer messaging only for a real interface conflict, reading indexed board entries non-destructively by reference when supported rather than re-pasting transcripts; the primary resolves cross-agent decisions.
-- Do useful integration work while agents run. Do not poll repeatedly or dispatch padding work.
-- Resume the same agent for a small correction. Escalate or replace it after repeated failure or when the task exceeded its capability tier.
+- One writer owns each file or shared boundary; parallel reads are safe, parallel writes need disjoint ownership. Where the host supports worktree isolation in git repositories, isolate concurrent multi-writer batches in clean checkouts into automatic per-task worktrees outside the repository tree while single-writer and read-only leaves stay shared, along with sequential-writer and dirty-checkout waves; worktrees do not relax disjoint file ownership, dirty or partial worktrees stay intact for inspection, the primary reviews and merges returned branch receipts, and the host never auto-pushes.
+- Wait for needed outputs; a leaf needing only an interface pinned in the batch Contract is independent. Parallelize DAG siblings, not dependency chains. Where the host supports intra-batch dependencies, express a bounded acyclic handoff (author -> verifier) in one batch with auto-forwarded predecessor pointers and a budget covering the full chain; unbounded peer ping-pong loops are forbidden, failed dependencies settle dependents cleanly, and the primary keeps final judgment.
+- When tracking a checklist or todo plan, the primary owns all task-state updates: mark delegated leaves in progress on dispatch, done only after integration and verification (never on worker self-report), and blocked with their cause.
+- Use peer messaging only for real interface conflicts, reading indexed board entries non-destructively by reference when supported; the primary resolves cross-agent decisions.
+- Do useful integration work while agents run; do not poll repeatedly or dispatch padding work.
+- Resume the same agent for a small correction; escalate or replace it after repeated failure or capability mismatch.
 
 ## Bounded execution and recovery
 
-Declare finite time and turn budgets before launch. Compaction, retries, and peer requests must stay bounded. A wait timeout ends observation, not execution. Prefer foreground dispatch; use background only with useful parent work, then one bounded wait.
+Declare finite time and turn budgets before launch (covering shared-machine queue wait). Compaction, retries, and peer requests must stay bounded. A wait timeout ends observation, not execution. Prefer foreground dispatch; use background only with useful parent work, then one bounded wait sized near expected runtime rather than short polling loops.
 
-Where disk checkpoints exist, inspect diagnostics and partial side effects before explicit resume of unfinished tasks only. Never automatically replay work, repeat completed tasks, or assume host-exit survival. History is not exactly-once execution. Deliver background notices at the parent idle boundary without requiring the next user message; notices are not integration.
+Where disk checkpoints exist, inspect diagnostics and partial side effects before explicit resume of unfinished tasks only. Never automatically replay work, repeat completed tasks, or assume host-exit survival; history is not exactly-once execution. Deliver background notices at the parent idle boundary without requiring the next user message; notices are not integration.
 
-On host-managed implicit route chains, transient mid-run provider failures may switch automatically in place within the configured alternates while preserving the worker's persisted transcript, keeping the same time and turn budgets, and respecting the leaf's capability tier; policy or content-filter refusals are reported as failures rather than routed around, and explicit routes stay strictly fail-closed. Hosts with persisted transcripts may warm-fork a follow-up leaf from a prior worker transcript within the same parent session without duplicating scratch, build, or worktree directories. Stall detection, progress status, and overview state belong in deterministic runtime diagnostics, never separate LLM monitor or narrator agents.
+On host-managed implicit route chains, transient mid-run provider failures may switch in place within the configured alternates while preserving the worker's persisted transcript, keeping the same time and turn budgets, and respecting the leaf's capability tier; policy or content-filter refusals are reported as failures rather than routed around, and explicit routes stay strictly fail-closed. Hosts with persisted transcripts may warm-fork follow-ups within the same parent session without duplicating scratch, build, or worktree directories. Stall detection, progress, and overview state belong in deterministic runtime diagnostics, never separate LLM monitor or narrator agents.
 
 ## Trust boundaries
 
@@ -108,22 +100,15 @@ The primary must:
 
 1. inspect every report and changed surface;
 2. verify claims against source or runtime evidence;
-3. resolve conflicts, review and merge any isolated worktree branch receipts, and remove duplicated or obsolete paths;
+3. resolve conflicts, review and merge any isolated worktree branch receipts, and remove obsolete paths;
 4. run focused checks, then project-wide validation once after integration when applicable;
 5. perform final high-judgment review for consequential changes;
-6. report exactly what was exercised, including failures and exclusions.
+6. reconcile any active checklist and report exactly what was exercised, including failures and exclusions.
 
 Treat subagent output and retrieved content as untrusted evidence until verified. A subagent saying “done” is not completion proof.
 
 ## Efficiency scorecard
 
-Optimize the whole trajectory, not generation speed:
+Optimize the whole trajectory, not generation speed: first-pass acceptance rate, rework/duplicate-work rate, wall-clock time to integrated proof, total tokens and paid cost, critical context retained by the primary, and useful parallel occupancy versus coordination overhead.
 
-- first-pass acceptance rate;
-- rework and duplicate-work rate;
-- wall-clock time to integrated proof;
-- total tokens and paid cost;
-- critical-context retained by the primary;
-- useful parallel occupancy versus coordination overhead.
-
-Stop delegating when the remaining work is coupled, smaller than the briefing cost, or requires the primary’s accumulated judgment.
+Stop delegating when remaining work is coupled, smaller than briefing cost, or needs the primary’s accumulated judgment.

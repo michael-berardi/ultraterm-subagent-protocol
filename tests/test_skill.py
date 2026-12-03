@@ -174,7 +174,7 @@ class RecoveryContractTests(unittest.TestCase):
 
     def test_release_version_and_pinned_install_agree(self) -> None:
         version = re.search(r"(?m)^  version: (\d+\.\d+\.\d+)$", SKILL).group(1)
-        self.assertEqual(version, "1.8.0")
+        self.assertEqual(version, "1.9.0")
         self.assertIn(f"USAP_VERSION={version}", self.readme)
         self.assertIn(f"--branch v{version}", self.readme)
         self.assertRegex(self.changelog, rf"(?m)^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$")
@@ -242,12 +242,14 @@ class RecoveryContractTests(unittest.TestCase):
     def test_mapping_budgets_and_continuation_guards(self) -> None:
         for phrase in (
             "600,000 ms (10 minutes)", "1,000 ms", "28,800,000 ms (8 hours)",
-            "including queue time", "default 64", "maximum 2048", "0–30,000 ms",
+            "including queue time", "default 64", "maximum 2048",
+            "0–600,000 ms", "default 30,000 ms",
             "timeout ends observation only", "Memory-only", "do not provide daemon survival",
             "unfinished tasks only", "completed tasks never repeat", "one bounded continuation",
             "does not trigger a model turn", "checkpoint errors", "not rollback",
         ):
             self.assertIn(phrase, self.mapping)
+        self.assertNotIn("0–30,000 ms", self.mapping)
 
     def test_host_mapping_does_not_overclaim_verification(self) -> None:
         for phrase in (
@@ -354,10 +356,79 @@ class RecoveryContractTests(unittest.TestCase):
         for forbidden in (
             "claudeAccount", "openai-codex/", "steak-pi/", "Sonnet", "Opus",
             "USAP_CLAUDE_API_CONFIG", "maxTurns", "timeoutMs", "per-session Codex",
-            "dependsOn", "ultraterm_relay", "ultraterm_hub", "forkFrom",
+            "dependsOn", "readPaths", "ultraterm_relay", "ultraterm_hub", "forkFrom",
+            "steak-dsh", "agy", "launchQueue", "record-outcome", "ut-todo", "usap-caps.json",
             "stalledTasks", "unansweredRequests", "awaitingDependencies",
         ):
             self.assertNotIn(forbidden, SKILL)
+
+    def test_portable_core_covers_shared_machine_capacity_read_roots_and_todo_tracking(self) -> None:
+        for phrase in (
+            "sibling terminals or sessions sharing the same machine",
+            "Let the host queue excess leaves rather than re-dispatching duplicates",
+            "declare read-only artifact roots when evidence sits outside the workspace (never combined with write ownership)",
+            "sequential-writer and dirty-checkout waves",
+            "When tracking a checklist or todo plan, the primary owns all task-state updates",
+            "mark delegated leaves in progress on dispatch, done only after integration and verification",
+            "one bounded wait sized near expected runtime rather than short polling loops",
+            "reconcile any active checklist",
+        ):
+            self.assertIn(phrase, SKILL)
+
+    def test_ultraterm_mapping_matches_runtime_harnesses_capacity_and_controls(self) -> None:
+        for phrase in (
+            "`redirect`",
+            "`routes`",
+            "`record-outcome`",
+            "`routeReason`",
+            "`thinkingReason`",
+            "`taskClass`",
+            "session tier",
+            "machine tier",
+            "cross-process provider-bucketed and global launch slot leases",
+            "two workers per core or one per 2 GiB of memory",
+            "~/.config/steak-pi/usap-caps.json",
+            "bounded startup window",
+            "`pi` (default)",
+            "`claude-code`",
+            "`steak-dsh`",
+            "steak-dsh/<provider>/<model-id>",
+            "OAuth-only logins are refused",
+            "Relay steering (`hub send` / `redirect`) is unsupported",
+            "`--session-id`",
+            "`agy`",
+            "agy/<model-id>",
+            "agy acp --process-per-session",
+            "Pi's guarded tool sandbox",
+            "`forkFrom` and resume `model` override remain native-`pi`-only",
+            "declare `readPaths`",
+            "`readPaths` cannot combine with `mayEdit: true`",
+            "refused on explicit Claude API routes",
+            "two or more independent tasks with `mayEdit: true`",
+            "inside a clean git repository with a valid `HEAD`",
+            "sequential writer chains (`mayEdit` depending on `mayEdit`), and dirty parent checkouts stay `\"shared\"`",
+            "of a single worktree-isolated predecessor runs directly with `cwd` set to that predecessor's retained `worktreePath`",
+            "Startup orphan cleanup also follows the clean-only rule and is session-scoped",
+            "Todo tracking of delegated leaves",
+            ".steak-pi/todo/<namespace>/",
+            "bulk `items`",
+            "`launchQueue` / `lastLaunchQueue`",
+            "`session_capacity`",
+            "`launch_capacity`",
+        ):
+            self.assertIn(phrase, self.mapping)
+        self.assertNotIn("regardless of `dependsOn` ordering", self.mapping)
+
+    def test_omp_mapping_stays_portable_without_steak_pi(self) -> None:
+        for phrase in (
+            "sibling sessions sharing the same machine",
+            "read-only artifact roots",
+            "When tracking a checklist or todo plan, the primary owns all state transitions",
+            "one bounded wait sized near expected runtime",
+        ):
+            self.assertIn(phrase, OMP)
+        for steak_only in ("ultraterm_subagents", "ultraterm_hub", "steak-dsh", "readPaths", "usap-caps.json"):
+            self.assertNotIn(steak_only, OMP)
 
     def test_all_public_docs_have_resolving_links_and_no_private_paths(self) -> None:
         for path in ROOT.rglob("*.md"):

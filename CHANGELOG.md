@@ -4,6 +4,19 @@ All notable changes to the UltraTerm Subagent Protocol are documented here.
 The canonical version is `metadata.version` in [`SKILL.md`](SKILL.md) and
 follows [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-03
+
+### Added
+- Core rules for sibling terminals or sessions that share one machine's capacity: let the host queue excess leaves instead of re-dispatching duplicates, and budget queue wait into time limits.
+- Read-only artifact roots outside the workspace for read-only leaves, never combined with write ownership.
+- Parent-owned checklist tracking of delegated leaves: start on dispatch, done only after integration and verification, blocked with a cause.
+- UltraTerm mapping: the `pi`, `claude-code`, `steak-dsh` and `agy` harnesses and what each supports; `readPaths`; the session and machine capacity tiers; `launchQueue` diagnostics; hub `redirect`, `routes` and `record-outcome`; and the todo tool.
+
+### Changed
+- Worktree isolation applies only to independent writers in a clean checkout; sequential writers and dirty checkouts stay shared.
+- Hub `wait.timeoutMs` is 0–600,000 ms (default 30,000 ms), with one bounded wait sized near the expected runtime.
+- `SKILL.md` stays within its byte budget while adding the rules above.
+
 ## [1.8.0] - 2026-11-26
 
 - Ship `update.py` in the skill folder, an optional standard-library helper: `update.py` shows the new version, asks on a terminal, verifies `SHA256SUMS` before swapping folders, and keeps one rollback copy (`--rollback`); `--check` reports with exit 0, 10 or 1; `--notice` gives a daily two-line notice from a shell or session-start hook, checking in a detached background process; `--skip`, `--auto on|off|status` (off by default) and `--notify on|off|status`. A git checkout gets the git command instead of being replaced.
@@ -88,6 +101,7 @@ Wording and consistency fixes; no new protocol sections.
 - First public release: routing pass, adaptive concurrency, capability
   routing, dispatch contract, integration gate and efficiency scorecard.
 
+[1.9.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.5.2...v1.6.0

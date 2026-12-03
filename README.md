@@ -32,7 +32,7 @@ Windows, in Windows PowerShell 5.1 or PowerShell 7:
 irm https://github.com/michael-berardi/ultraterm-subagent-protocol/releases/latest/download/install.ps1 | iex
 ```
 
-The skill goes to `~/.config/agents/skills/ultraterm-subagent-protocol` (on Windows, `%USERPROFILE%\.config\agents\skills\ultraterm-subagent-protocol`). The installer needs no runtime, Node, Python, or sudo, and it does not edit your shell profile or PATH. To update, run the same line again; it upgrades in place. To pin a version, put `USAP_VERSION=1.8.0` before `sh` (macOS and Linux) or set `$env:USAP_VERSION` first (Windows). To remove USAP, delete that folder; if you used `update.py`, run `update.py --auto off` first to delete its cache file. A git clone in that folder is never replaced: a clean one is updated in place with `git pull --ff-only`, and one with local changes or that cannot fast-forward is left untouched with a message. A symbolic link there is also left alone. Existing copies containing nested links or `.git` entries are refused. Pinned installs refuse git checkouts; use `git fetch --tags` and `git checkout v1.8.0` yourself instead.
+The skill goes to `~/.config/agents/skills/ultraterm-subagent-protocol` (on Windows, `%USERPROFILE%\.config\agents\skills\ultraterm-subagent-protocol`). The installer needs no runtime, Node, Python, or sudo, and it does not edit your shell profile or PATH. To update, run the same line again; it upgrades in place. To pin a version, put `USAP_VERSION=1.9.0` before `sh` (macOS and Linux) or set `$env:USAP_VERSION` first (Windows). To remove USAP, delete that folder; if you used `update.py`, run `update.py --auto off` first to delete its cache file. A git clone in that folder is never replaced: a clean one is updated in place with `git pull --ff-only`, and one with local changes or that cannot fast-forward is left untouched with a message. A symbolic link there is also left alone. Existing copies containing nested links or `.git` entries are refused. Pinned installs refuse git checkouts; use `git fetch --tags` and `git checkout v1.9.0` yourself instead.
 
 ## Updates
 
@@ -43,7 +43,7 @@ Installer variables: `USAP_SKILLS_DIR` selects the skills folder (default `~/.co
 Manual route: clone a release into a skill directory recognized by your agent runtime:
 
 ```sh
-git clone --branch v1.8.0 https://github.com/michael-berardi/ultraterm-subagent-protocol.git \
+git clone --branch v1.9.0 https://github.com/michael-berardi/ultraterm-subagent-protocol.git \
   ~/.config/agents/skills/ultraterm-subagent-protocol
 ```
 
@@ -88,7 +88,7 @@ USAP is a skill contract, not a service. The source checkout contains (release a
 
 - [`SKILL.md`](SKILL.md) — the protocol: routing pass, adaptive batch width, capability routing table, dispatch contract, coordination and isolation rules (host-supported bounded DAG handoffs, `#seq` board references with fallback, multi-writer git worktrees), bounded execution and recovery (bounded implicit in-place failover, warm transcript forking, deterministic stall diagnostics), integration gate, and efficiency scorecard.
 - [`references/omp.md`](references/omp.md) — an optional mapping of the protocol onto OMP's `task` and `hub` tools.
-- [`references/ultraterm.md`](references/ultraterm.md) — optional host-specific budgets, `dependsOn` intra-run handoffs, non-destructive `#seq` / `seqs` board reads, automatic `workspace` git worktrees, warm `forkFrom` transcripts, bounded implicit mid-run failover, explicit resume replacement routes, idle-stream watchdogs, permissions, checkpoints, explicit resume, deterministic stall diagnostics, and completion delivery.
+- [`references/ultraterm.md`](references/ultraterm.md) — optional host-specific budgets (including up to 10-minute bounded hub waits), shared multi-terminal machine capacity, execution harnesses (`pi`, `claude-code`, `steak-dsh`, `agy`), `dependsOn` intra-run handoffs, non-destructive `#seq` / `seqs` board reads, `readPaths` external artifact roots, automatic clean-repo `workspace` git worktrees, parent-owned `todo` tracking, warm `forkFrom` transcripts, bounded implicit mid-run failover, explicit resume replacement routes, idle-stream watchdogs, permissions, checkpoints, explicit resume, deterministic stall diagnostics, and completion delivery.
 - `tests/test_skill.py` — deterministic checks of the public contract: portable frontmatter, core invariants, context-efficiency and disclosure limits, required files, cross-file rule consistency, and README freshness.
 - `scripts/install.sh` and `scripts/install.ps1` — the one-line installers. They download and verify archives, replace plain skill copies, or fast-forward existing git checkouts; they do not run the skill.
 - [`update.py`](update.py) — the optional update helper (Python standard library), shipped in the skill folder. See [docs/updates.md](docs/updates.md).
@@ -132,7 +132,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Versioning and releases
 
-The canonical version is `metadata.version` in [`SKILL.md`](SKILL.md) (currently 1.8.0), following semantic versioning: breaking contract changes bump the major version, new protocol sections the minor version, and wording fixes the patch version. Each release is tagged `vX.Y.Z` with notes on the [releases page](https://github.com/michael-berardi/ultraterm-subagent-protocol/releases) and in [CHANGELOG.md](CHANGELOG.md); behavioral changes ship with their README and test updates in the same commit.
+The canonical version is `metadata.version` in [`SKILL.md`](SKILL.md) (currently 1.9.0), following semantic versioning: breaking contract changes bump the major version, new protocol sections the minor version, and wording fixes the patch version. Each release is tagged `vX.Y.Z` with notes on the [releases page](https://github.com/michael-berardi/ultraterm-subagent-protocol/releases) and in [CHANGELOG.md](CHANGELOG.md); behavioral changes ship with their README and test updates in the same commit.
 
 ## License
 
