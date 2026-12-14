@@ -1,6 +1,13 @@
 # UltraTerm Subagent Protocol (USAP)
 
-[Latest release](https://github.com/michael-berardi/ultraterm-subagent-protocol/releases/latest) · [MIT License](LICENSE) · Agent skill · Vendor neutral
+[![Latest release](https://img.shields.io/github/v/release/michael-berardi/ultraterm-subagent-protocol?style=flat-square&label=release)](https://github.com/michael-berardi/ultraterm-subagent-protocol/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+[![Agent skill](https://img.shields.io/badge/agent-skill-6d28d9?style=flat-square)](SKILL.md)
+[![Vendor-neutral](https://img.shields.io/badge/vendor-neutral-555?style=flat-square)](#protocol)
+
+**Delegate to subagents only when it gets you a correct result sooner — with file ownership and verified outputs.**
+
+[Protocol](#protocol) · [Install](#install) · [Quick start](#quick-start) · [Architecture](#architecture-and-behavior) · [Privacy](#privacy)
 
 A vendor-neutral skill for agent runtimes with subagents. It gives the primary agent a delegation contract, file ownership rules, and an integration checklist. Load it before dividing a task so each worker gets a bounded assignment and every result gets reviewed.
 
@@ -82,6 +89,8 @@ Leaf B — Target: billing/worker.ts only. Change: replace inline retry
 
 Leaf B runs alongside Leaf A because the Contract pins the interface it consumes. The primary integrates both leaves, verifies the interface actually matches, runs the focused retry test, and runs the project suite once at the end.
 
+If USAP stopped your agents from clobbering files or spawning pointless workers, starring the repo helps others running multi-agent setups find it. Rough edges → [open an issue](https://github.com/michael-berardi/ultraterm-subagent-protocol/issues).
+
 ## Architecture and behavior
 
 USAP is a skill contract, not a service. The source checkout contains (release archives omit `tests/` and `scripts/`):
@@ -139,5 +148,7 @@ The canonical version is `metadata.version` in [`SKILL.md`](SKILL.md) (currently
 MIT. See [LICENSE](LICENSE).
 
 ---
+
+**Works well with** [Steak Pi](https://github.com/michael-berardi/steak-pi) (Pi subagents & plans) · [UltraPlan](https://github.com/michael-berardi/ultraplan) (phased task tracking) · [Steak Antigravity](https://github.com/michael-berardi/steak-antigravity) (Antigravity CLI plugin) · [All projects →](https://github.com/michael-berardi)
 
 Part of [Pareto Cybernetics](https://paretocybernetics.com/projects/usap/): free, private, open-source tools for working with AI agents.
