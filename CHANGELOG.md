@@ -4,6 +4,15 @@ All notable changes to the UltraTerm Subagent Protocol are documented here.
 The canonical version is `metadata.version` in [`SKILL.md`](SKILL.md) and
 follows [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-14
+
+### Added
+- Core lazy-by-default zero-cost rule in `SKILL.md`: on hosts with lazy tool loading, keep subagent and checklist tools unloaded by default so simple or single-agent tasks pay zero upfront tool-schema or prompt overhead, activating them only when needed.
+- UltraTerm mapping: lazy-by-default tool loading across Steak Pi (`0.54.0`+, `load_tools` across all modes), Steak DSH (`0.25.0`+, `more_tools`), and Gauss (`0.10.0`+, interactive `load_tools` with `usap_subagents` / `usap_hub` / `todo` and `bash`-only headless `-p`), plus mid-turn `agy` ACP `notifications/tools/list_changed` refresh and MCP output/timeout hygiene.
+
+### Changed
+- Updated README, UltraTerm mapping, and contract tests to `1.10.0` while keeping `SKILL.md` within its 9,300-byte budget.
+
 ## [1.9.0] - 2026-12-03
 
 ### Added
@@ -101,6 +110,7 @@ Wording and consistency fixes; no new protocol sections.
 - First public release: routing pass, adaptive concurrency, capability
   routing, dispatch contract, integration gate and efficiency scorecard.
 
+[1.10.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.6.0...v1.7.0

@@ -174,7 +174,7 @@ class RecoveryContractTests(unittest.TestCase):
 
     def test_release_version_and_pinned_install_agree(self) -> None:
         version = re.search(r"(?m)^  version: (\d+\.\d+\.\d+)$", SKILL).group(1)
-        self.assertEqual(version, "1.9.0")
+        self.assertEqual(version, "1.10.0")
         self.assertIn(f"USAP_VERSION={version}", self.readme)
         self.assertIn(f"--branch v{version}", self.readme)
         self.assertRegex(self.changelog, rf"(?m)^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$")
@@ -418,6 +418,27 @@ class RecoveryContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, self.mapping)
         self.assertNotIn("regardless of `dependsOn` ordering", self.mapping)
+
+    def test_v1100_lazy_zero_cost_loading_rules_and_host_mappings(self) -> None:
+        self.assertIn(
+            "On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default for zero upfront cost and activate them only when needed.",
+            SKILL,
+        )
+        for phrase in (
+            "Lazy-by-default tool loading (zero upfront cost)",
+            "Steak Pi (`0.54.0`+)",
+            "Steak DSH (`0.25.0`+)",
+            "Gauss (`0.10.0`+)",
+            "`load_tools`",
+            "`more_tools`",
+            "`usap_subagents`",
+            "`usap_hub`",
+            "capabilities.tools.listChanged: true",
+            "notifications/tools/list_changed",
+            "10 KiB",
+            "~180 s",
+        ):
+            self.assertIn(phrase, self.mapping)
 
     def test_omp_mapping_stays_portable_without_steak_pi(self) -> None:
         for phrase in (
