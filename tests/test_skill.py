@@ -5,6 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = (ROOT / "SKILL.md").read_text()
+GUIDE = (ROOT / "docs" / "guide.md").read_text()
 OMP = (ROOT / "references" / "omp.md").read_text()
 ULTRATERM = (ROOT / "references" / "ultraterm.md").read_text()
 
@@ -36,7 +37,7 @@ class SkillContractTests(unittest.TestCase):
         self.assertTrue(description.startswith("Use "), "description must say when to use it")
         self.assertNotRegex(description, r"[<>]")
         readme = (ROOT / "README.md").read_text()
-        installs = re.findall(r"skills/([\w.-]+)", readme)
+        installs = re.findall(r"skills/([\w.-]+)", readme + GUIDE)
         self.assertTrue(installs)
         for directory in installs:
             self.assertEqual(directory, name)
@@ -78,7 +79,7 @@ class SkillContractTests(unittest.TestCase):
         ):
             self.assertTrue((ROOT / path).is_file(), path)
         readme = (ROOT / "README.md").read_text()
-        self.assertIn("python3 -m unittest discover -s tests -v", readme)
+        self.assertIn("python3 -m unittest discover -s tests -v", GUIDE)
         self.assertFalse(re.search(r"(?i)(api[_ -]?key|token)\s*[:=]\s*[^<{\[]", readme))
 
 class CrossFileConsistencyTests(unittest.TestCase):
@@ -106,11 +107,11 @@ class ReadmeContractTests(unittest.TestCase):
         frontmatter = SKILL.split("---\n", 2)[1]
         version = re.search(r"(?m)^  version: (\d+\.\d+\.\d+)$", frontmatter)
         self.assertIsNotNone(version, "SKILL.md must declare metadata.version")
-        self.assertIn(f"(currently {version.group(1)})", self.readme)
+        self.assertIn(f"(currently {version.group(1)})", GUIDE)
 
     def test_readme_safety_claims_are_specified_in_skill(self) -> None:
-        # README says the safety posture "lives in the protocol itself".
-        self.assertIn("safety posture lives in the protocol itself", self.readme)
+        # The guide says the safety posture "lives in the protocol itself".
+        self.assertIn("safety posture lives in the protocol itself", GUIDE)
         for rule in ("One writer owns each file", "Free or weak models never own"):
             self.assertIn(rule, SKILL)
         self.assertRegex(
@@ -119,8 +120,8 @@ class ReadmeContractTests(unittest.TestCase):
         )
 
     def test_readme_dispatch_example_conforms_to_contract(self) -> None:
-        # README calls the Quick start batch one "that conforms to the contract".
-        section = self.readme.split("## Quick start", 1)[1].split("\n## ", 1)[0]
+        # The guide calls the Quick start batch one "that conforms to the contract".
+        section = GUIDE.split("## Quick start", 1)[1].split("\n## ", 1)[0]
         example = re.findall(r"```text\n(.*?)```", section, re.S)[-1]
         for field in ("Goal:", "Constraints:", "Contract:", "Target:", "Change:", "Acceptance:"):
             self.assertIn(field, example)
@@ -133,17 +134,17 @@ class ReadmeContractTests(unittest.TestCase):
         self.assertRegex(contract, r"\{[^}]+\}", "Contract must pin the interface shape")
 
     def test_install_documentation_names_checksum_and_trust_requirements(self) -> None:
-        self.assertIn("`sha256sum` or `shasum`", self.readme)
-        self.assertNotIn("USAP_VERSION=1.4.1", self.readme)
-        self.assertIn("Installer assets start at v1.5.0", self.readme)
-        self.assertIn("without independently verifying it", self.readme)
+        self.assertIn("`sha256sum` or `shasum`", GUIDE)
+        self.assertNotIn("USAP_VERSION=1.4.1", GUIDE)
+        self.assertIn("Installer assets start at v1.5.0", GUIDE)
+        self.assertIn("without independently verifying it", GUIDE)
         security = (ROOT / "SECURITY.md").read_text()
         self.assertIn("optional installers", security)
         self.assertIn("do not independently authenticate", security)
 
     def test_readme_links_survive_release_packaging(self) -> None:
-        for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", self.readme):
-            self.assertFalse(target.startswith(("scripts/", "tests/")), target)
+        for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", self.readme + GUIDE):
+            self.assertFalse(target.startswith(("scripts/", "tests/", "../scripts/", "../tests/")), target)
 
     def test_readme_has_no_design_basis_section(self) -> None:
         self.assertNotRegex(self.readme, r"(?im)^#+ .*design basis")
@@ -152,7 +153,7 @@ class ReadmeContractTests(unittest.TestCase):
         for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", self.readme):
             if target.startswith(("http://", "https://", "#", "mailto:")):
                 continue
-            self.assertTrue((ROOT / target).exists(), target)
+            self.assertTrue((ROOT / target.partition("#")[0]).exists(), target)
 
 
     def test_children_always_skip_project_wide_validation(self) -> None:
@@ -175,8 +176,8 @@ class RecoveryContractTests(unittest.TestCase):
     def test_release_version_and_pinned_install_agree(self) -> None:
         version = re.search(r"(?m)^  version: (\d+\.\d+\.\d+)$", SKILL).group(1)
         self.assertEqual(version, "1.10.0")
-        self.assertIn(f"USAP_VERSION={version}", self.readme)
-        self.assertIn(f"--branch v{version}", self.readme)
+        self.assertIn(f"USAP_VERSION={version}", GUIDE)
+        self.assertIn(f"--branch v{version}", GUIDE)
         self.assertRegex(self.changelog, rf"(?m)^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$")
         self.assertIn(f"[{version}]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/", self.changelog)
         self.assertIn(f"USAP {version}", self.mapping)
@@ -344,7 +345,7 @@ class RecoveryContractTests(unittest.TestCase):
             "when supported by the host and recipient",
             "host-supported per-task git worktrees",
         ):
-            self.assertIn(phrase, self.readme)
+            self.assertIn(phrase, GUIDE)
         for phrase in (
             "optional target-host contracts in the UltraTerm mapping",
             "installing the portable skill does not implement host runtime controls",
