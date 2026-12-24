@@ -175,7 +175,7 @@ class RecoveryContractTests(unittest.TestCase):
 
     def test_release_version_and_pinned_install_agree(self) -> None:
         version = re.search(r"(?m)^  version: (\d+\.\d+\.\d+)$", SKILL).group(1)
-        self.assertEqual(version, "1.10.0")
+        self.assertEqual(version, "1.11.0")
         self.assertIn(f"USAP_VERSION={version}", GUIDE)
         self.assertIn(f"--branch v{version}", GUIDE)
         self.assertRegex(self.changelog, rf"(?m)^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$")
@@ -429,7 +429,7 @@ class RecoveryContractTests(unittest.TestCase):
             "Lazy-by-default tool loading (zero upfront cost)",
             "Steak Pi (`0.54.0`+)",
             "Steak DSH (`0.25.0`+)",
-            "Gauss (`0.10.0`+)",
+            "Gauss (`2.1.34`+)",
             "`load_tools`",
             "`more_tools`",
             "`usap_subagents`",

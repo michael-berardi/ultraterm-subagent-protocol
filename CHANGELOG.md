@@ -4,6 +4,12 @@ All notable changes to the UltraTerm Subagent Protocol are documented here.
 The canonical version is `metadata.version` in [`SKILL.md`](SKILL.md) and
 follows [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] - 2026-12-24
+
+### Changed
+- `SKILL.md`: dispatch independent leaves before starting any of them yourself, also when they only show after a first look; prefer native USAP tools over agent CLIs in a shell; use the field names of the host's own tool.
+- UltraTerm mapping: Gauss declares its worker tools in every mode since its native version. The mapping now names its own fields and what it does not have.
+
 ## [1.10.0] - 2026-12-14
 
 ### Added
@@ -110,6 +116,7 @@ Wording and consistency fixes; no new protocol sections.
 - First public release: routing pass, adaptive concurrency, capability
   routing, dispatch contract, integration gate and efficiency scorecard.
 
+[1.11.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.7.0...v1.8.0

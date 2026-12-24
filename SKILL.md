@@ -4,7 +4,7 @@ description: Use at the start of every nontrivial task and whenever deciding whe
 license: MIT
 metadata:
   acronym: USAP
-  version: 1.10.0
+  version: 1.11.0
 ---
 
 # UltraTerm Subagent Protocol (USAP)
@@ -17,9 +17,9 @@ The primary agent is the orchestrator: it owns interpretation, decomposition, cr
 2. Draw the dependency boundary: which leaves are independent now, which require earlier output, and which touch shared mutable state.
 3. Decide whether delegation improves **time to a correct result**. Do simple, sequential, tightly coupled, or judgment-heavy work directly.
 4. Pick the most specific available agent and the cheapest model tier that can finish the leaf reliably.
-5. Dispatch independent leaves together in one batch, as wide as host capacity allows.
+5. Dispatch independent leaves together in one batch, as wide as capacity allows, before starting any yourself, as soon as a first look shows two.
 
-Do not delegate top-level decomposition (only the primary holds user context); delegate a competing local design only when tradeoffs need another view. On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default for zero upfront cost and activate them only when needed.
+Never delegate top-level decomposition; delegate a competing local design only when tradeoffs need another view. On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default for zero upfront cost and activate them only when needed. Prefer native USAP tools to agent CLIs in a shell.
 
 ## Adaptive concurrency
 
