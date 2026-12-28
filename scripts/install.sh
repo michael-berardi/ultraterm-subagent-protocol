@@ -14,16 +14,29 @@ NAME="ultraterm-subagent-protocol"
 say() { printf '%s\n' "$*"; }
 die() { printf 'usap install: %s\n' "$*" >&2; exit 1; }
 
-# The version the skill declares: `  version: 1.4.1` in its SKILL.md metadata.
-skill_version() { sed -n 's/^  version:[[:space:]]*\([0-9][0-9A-Za-z.+-]*\)[[:space:]]*$/\1/p' "$1" | head -n 1; }
+# Read only metadata.version in the release front matter, never a body example.
+skill_version() {
+  awk '
+    NR == 1 { if ($0 !~ /^---[[:space:]]*$/) exit; next }
+    /^---[[:space:]]*$/ { if (count == 1) print version; exit }
+    /^[^[:space:]]/ { metadata = ($0 ~ /^metadata:[[:space:]]*$/) }
+    metadata && /^  version:/ {
+      count++
+      sub(/^  version:[[:space:]]*/, ""); sub(/[[:space:]]*$/, "")
+      if (/^[0-9][0-9A-Za-z.+-]*$/) version = $0
+    }
+  ' "$1"
+}
 
 main() {
 [ -n "${HOME:-}" ] || die "HOME is not set; set HOME to your home folder and run this again"
 
 SKILLS_DIR="${USAP_SKILLS_DIR:-$HOME/.config/agents/skills}"
 case "$SKILLS_DIR" in /*) ;; *) SKILLS_DIR="$(pwd)/$SKILLS_DIR" ;; esac
+PIN=${USAP_VERSION:-}
+PIN=${PIN#v}
 if [ -n "${USAP_RELEASE_BASE:-}" ]; then BASE="$USAP_RELEASE_BASE"
-elif [ -n "${USAP_VERSION:-}" ]; then BASE="https://github.com/$REPO/releases/download/v${USAP_VERSION#v}"
+elif [ -n "${USAP_VERSION:-}" ]; then BASE="https://github.com/$REPO/releases/download/v$PIN"
 else BASE="https://github.com/$REPO/releases/latest/download"; fi
 
 # Prerequisites first, so a missing tool is named before anything is downloaded.
@@ -62,6 +75,9 @@ got_name=$(sed -n 's/^name:[[:space:]]*//p' "$TMP/src/SKILL.md" | head -n 1)
 [ "$got_name" = "$NAME" ] || die "the download is for '$got_name', not $NAME; nothing was installed"
 VERSION=$(skill_version "$TMP/src/SKILL.md")
 [ -n "$VERSION" ] || die "cannot read the version from SKILL.md in the download; nothing was installed"
+if [ -n "${USAP_VERSION:-}" ] && [ "$VERSION" != "$PIN" ]; then
+  die "version mismatch: USAP_VERSION requested $USAP_VERSION but the download declares $VERSION; nothing was installed"
+fi
 
 TARGET="$SKILLS_DIR/$NAME"
 # A symlinked skill folder is never replaced: the swap would remove the link, or the folder it points at.
@@ -76,7 +92,7 @@ if [ -e "$TARGET/.git" ]; then
   changes=$(git -C "$TARGET" status --porcelain 2>&1) || die "cannot read the git status of $TARGET ($changes); nothing was changed"
   [ -z "$changes" ] || die "$TARGET is a git checkout with local changes; it was not changed. Commit, stash or move those changes aside, then run this again"
   if [ -n "${USAP_VERSION:-}" ]; then
-    die "$TARGET is a git checkout, and USAP_VERSION asks for a pinned release, so it was not pulled or changed. Pin it yourself with git: git -C \"$TARGET\" fetch --tags; git -C \"$TARGET\" checkout v${USAP_VERSION#v}"
+    die "$TARGET is a git checkout, and USAP_VERSION asks for a pinned release, so it was not pulled or changed. Pin it yourself with git: git -C \"$TARGET\" fetch --tags; git -C \"$TARGET\" checkout v$PIN"
   fi
   say "$TARGET is a git checkout; updating it with git pull --ff-only..."
   pulled=$(GIT_TERMINAL_PROMPT=0 git -C "$TARGET" pull --ff-only 2>&1) || die "git pull --ff-only failed in $TARGET; it was not changed. $pulled
@@ -100,24 +116,31 @@ STAGE="$SKILLS_DIR/.$NAME.new.$$"
 rm -rf "$STAGE"
 mv "$TMP/src" "$STAGE" || die "cannot stage the download in $SKILLS_DIR; nothing was changed"
 
-# Swap the folders with renames: the old copy moves aside, the new one moves in, then the old one goes.
+# Keep the old copy until the replacement passes its health check.
+BACKUP=""
 if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
   BACKUP="$SKILLS_DIR/.$NAME.old.$$"
+  if [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; then die "backup path $BACKUP already exists; nothing was changed"; fi
   mv "$TARGET" "$BACKUP" || die "cannot move the previous copy aside at $TARGET; nothing was changed"
-  if ! mv "$STAGE" "$TARGET"; then
-    mv "$BACKUP" "$TARGET" || die "cannot put the new copy in place at $TARGET, and the previous copy is at $BACKUP"
-    die "cannot put the new copy in place at $TARGET; the previous copy was restored"
-  fi
-  STAGE=""
-  rm -rf "$BACKUP"
-else
-  mv "$STAGE" "$TARGET" || die "cannot put the new copy in place at $TARGET; nothing was changed"
-  STAGE=""
 fi
 
-# Health check: the installed SKILL.md must declare the version that was downloaded.
-INSTALLED=$(skill_version "$TARGET/SKILL.md")
-[ "$INSTALLED" = "$VERSION" ] || die "the installed copy at $TARGET reports '${INSTALLED:-no version}', not $VERSION"
+rollback() {
+  [ -n "$BACKUP" ] || die "$1; nothing was installed"
+  mv "$BACKUP" "$TARGET" || die "$1; cannot restore the previous copy from $BACKUP"
+  die "$1; the previous copy was restored"
+}
+
+mv "$STAGE" "$TARGET" || rollback "cannot put the new copy in place at $TARGET"
+if ! INSTALLED=$(skill_version "$TARGET/SKILL.md") || [ "$INSTALLED" != "$VERSION" ]; then
+  failure="the installed copy at $TARGET reports '${INSTALLED:-no version}', not $VERSION"
+  # Put the rejected copy back under the cleanup trap, not on top of the backup.
+  if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
+    mv "$TARGET" "$STAGE" || die "$failure; cannot move the failed copy aside${BACKUP:+; the previous copy is at $BACKUP}"
+  fi
+  rollback "$failure"
+fi
+STAGE=""
+if [ -n "$BACKUP" ]; then rm -rf "$BACKUP"; fi
 
 if [ -n "$PREVIOUS" ]; then say "Upgraded USAP from $PREVIOUS to $VERSION."
 else say "USAP $VERSION installed."; fi

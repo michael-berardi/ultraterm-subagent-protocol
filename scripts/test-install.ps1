@@ -25,11 +25,15 @@ function Check([bool]$ok, [string]$message) {
 }
 
 # Runs install.ps1 in a child PowerShell with the given skills folder and base URL; returns exit code and output.
-function Invoke-Installer([string]$skills, [string]$base) {
+function Invoke-Installer([string]$skills, [string]$base, [string]$pin, [string]$damage) {
   [Environment]::SetEnvironmentVariable('USAP_SKILLS_DIR', $skills)
   [Environment]::SetEnvironmentVariable('USAP_RELEASE_BASE', $base)
-  [Environment]::SetEnvironmentVariable('USAP_VERSION', $null)
-  $out = (& $pwshExe -NoProfile -File $Installer 2>&1 | Out-String)
+  [Environment]::SetEnvironmentVariable('USAP_VERSION', $pin)
+  if ($damage) {
+    $out = (& $pwshExe -NoProfile -File $probe $Installer $marker $damage $Expected 2>&1 | Out-String)
+  } else {
+    $out = (& $pwshExe -NoProfile -File $Installer 2>&1 | Out-String)
+  }
   return @{ Code = $LASTEXITCODE; Out = $out }
 }
 
@@ -64,6 +68,49 @@ try {
   Check ($r.Code -eq 0) "re-install exits 0 (exit $($r.Code))"
   Check ($r.Out -match "Upgraded USAP from 0\.0\.1 to $([regex]::Escape($Expected))\.") 're-install reports the upgrade from 0.0.1'
   Check ((Get-Version $skillFile) -eq $Expected) 're-install restores the release copy'
+
+  # Wrap Move-Item only in the child test process. Damage the copy immediately
+  # after the swap, without adding any fault-injection hooks to the installer.
+  $probe = Join-Path $root 'probe.ps1'
+  $marker = Join-Path $root 'swapped'
+  Set-Content -LiteralPath $probe -Value @'
+param($InstallerPath, $Marker, $Damage, $Release)
+$ErrorActionPreference = 'Stop'
+function Move-Item([string]$LiteralPath, [string]$Destination) {
+  Microsoft.PowerShell.Management\Move-Item -LiteralPath $LiteralPath -Destination $Destination
+  if ((Split-Path -Leaf $LiteralPath) -like '*.new.*') {
+    Set-Content -LiteralPath $Marker -Value 'swapped'
+    $file = Join-Path $Destination 'SKILL.md'
+    if ($Damage -eq 'missing') {
+      Remove-Item -LiteralPath $file
+    } else {
+      # A matching version outside metadata must not rescue a broken payload.
+      Set-Content -LiteralPath $file -Value @('---', 'other:', "  version: $Release", 'metadata:', '  version: 0.0.0', '---')
+    }
+  }
+}
+& $InstallerPath
+'@
+  $local = Join-Path $target 'local.txt'
+  Set-Content -LiteralPath $local -Value 'keep'
+  Set-Content -LiteralPath $skillFile -Value ($text -replace '(?m)^(\s*version:)\s*\S+', '$1 0.0.1') -NoNewline
+  $previousHash = (Get-FileHash -LiteralPath $skillFile).Hash
+  $r = Invoke-Installer $skills $Base "v$Expected-mismatch" 'wrong'
+  Check ($r.Code -ne 0 -and $r.Out -match 'version mismatch' -and -not (Test-Path -LiteralPath $marker)) 'mismatched pin refused before swap'
+  Check ((Get-FileHash -LiteralPath $skillFile).Hash -eq $previousHash -and (Test-Path -LiteralPath $local)) 'mismatched pin leaves the previous copy intact'
+  Check ((Get-FolderEntry $skills).Count -eq 1) 'mismatched pin leaves no staging or backup folders'
+  foreach ($damage in 'wrong', 'missing') {
+    $r = Invoke-Installer $skills $Base "v$Expected" $damage
+    Check ($r.Code -ne 0 -and (Test-Path -LiteralPath $marker)) "post-swap verification fails ($damage metadata)"
+    Check ((Get-FileHash -LiteralPath $skillFile).Hash -eq $previousHash -and (Test-Path -LiteralPath $local)) 'rollback restores the entire previous directory'
+    Check ((Get-FolderEntry $skills).Count -eq 1) 'rollback leaves no staging or backup folders'
+    Remove-Item -LiteralPath $marker
+  }
+  $fresh = Join-Path $root 'fresh'
+  $r = Invoke-Installer $fresh $Base $Expected 'missing'
+  Check ($r.Code -ne 0 -and (Test-Path -LiteralPath $marker) -and (Get-FolderEntry $fresh).Count -eq 0) 'failed fresh verification leaves no copy'
+  $r = Invoke-Installer $skills $Base "v$Expected"
+  Check ($r.Code -eq 0 -and (Get-Version $skillFile) -eq $Expected -and (Get-FolderEntry $skills).Count -eq 1) 'matching v-prefixed pin installs cleanly'
 
   # 3. Corrupted archive refused; the installed copy is untouched.
   Set-Content -LiteralPath $skillFile -Value ($text -replace '(?m)^(\s*version:)\s*\S+', '$1 0.0.1') -NoNewline
@@ -204,4 +251,5 @@ finally {
   Remove-Item -Recurse -Force -LiteralPath $root -ErrorAction SilentlyContinue
   [Environment]::SetEnvironmentVariable('USAP_SKILLS_DIR', $null)
   [Environment]::SetEnvironmentVariable('USAP_RELEASE_BASE', $null)
+  [Environment]::SetEnvironmentVariable('USAP_VERSION', $null)
 }

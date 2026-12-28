@@ -83,6 +83,54 @@ else
   pass "skip - update.py checks: python3 is not installed"
 fi
 
+# Pin checks must run before any swap, even with a custom release base. Interpose
+# on mv to observe the swap and simulate damage *after* the staged copy moves in.
+HP="$WORK/pin"; TP="$(skills_of "$HP")/$NAME"
+mkdir -p "$TP" "$WORK/bin"
+cp "$WORK/old-SKILL.md" "$TP/SKILL.md"
+printf 'keep\n' > "$TP/local.txt"
+cat > "$WORK/bin/mv" <<'SH'
+#!/bin/sh
+set -eu
+"$REAL_MV" "$@"
+case "$1" in
+  *.new.*)
+    touch "$TMPDIR/swapped"
+    if [ "$DAMAGE" = missing ]; then
+      rm "$2/SKILL.md"
+    else
+      # A matching version outside metadata must not rescue a broken payload.
+      printf '%s\n' '---' 'other:' "  version: $RELEASE" 'metadata:' '  version: 0.0.0' '---' > "$2/SKILL.md"
+    fi
+    ;;
+esac
+SH
+chmod +x "$WORK/bin/mv"
+probe_install() {
+  run_install "$1" "USAP_VERSION=$2" "DAMAGE=$3" "RELEASE=$VERSION" "REAL_MV=$(command -v mv)" "PATH=$WORK/bin:$PATH"
+}
+check_previous() {
+  cmp -s "$TP/SKILL.md" "$WORK/old-SKILL.md" && [ -f "$TP/local.txt" ] || fail "previous install was not preserved"
+  no_leftovers "$(skills_of "$HP")" || fail "failed pinned install left staging or backup folders"
+}
+if probe_install "$HP" "v$VERSION-mismatch" wrong; then fail "mismatched pin was accepted"; fi
+grep -q 'version mismatch' "$WORK/last.log" && [ ! -e "$WORK/swapped" ] || fail "mismatched pin was not rejected before swap"
+check_previous
+pass "mismatched pin rejected before swap; previous install unchanged"
+for damage in wrong missing; do
+  if probe_install "$HP" "v$VERSION" "$damage"; then fail "failed verification was accepted ($damage)"; fi
+  grep -q 'previous copy was restored' "$WORK/last.log" && [ -e "$WORK/swapped" ] || { cat "$WORK/last.log" >&2; fail "rollback not reported ($damage)"; }
+  check_previous
+  rm "$WORK/swapped"
+done
+pass "wrong or missing installed metadata restores the previous directory without debris"
+if probe_install "$WORK/fresh" "$VERSION" missing; then fail "failed fresh verification was accepted"; fi
+[ -e "$WORK/swapped" ] && [ -z "$(ls -A "$(skills_of "$WORK/fresh")")" ] || fail "failed fresh install left debris"
+run_install "$HP" "USAP_VERSION=v$VERSION" || fail "matching v-prefixed pin refused"
+cmp -s "$TP/SKILL.md" "$WORK/expect/SKILL.md" || fail "matching pin did not install the release"
+no_leftovers "$(skills_of "$HP")" || fail "matching pin left staging or backup folders"
+pass "failed fresh install leaves no copy; matching v-prefixed pin installs cleanly"
+
 # 3. A corrupted archive is refused before anything is installed; the existing copy is untouched.
 BAD="$WORK/bad"; mkdir "$BAD"
 cp "$DIST/usap.tar.gz" "$DIST/usap.zip" "$DIST/install.sh" "$DIST/install.ps1" "$DIST/SHA256SUMS" "$BAD/"
@@ -201,8 +249,10 @@ H12="$WORK/h12"; mkdir "$H12"; T12="$(skills_of "$H12")/$NAME"
 clone_into "$T12"
 ( cd "$SEED" && printf 'newer\n' > newer.txt && git add newer.txt && $GITC commit -q -m "upstream 3" && git push -q "$ORIGIN" HEAD:refs/heads/main )
 before=$(git -C "$T12" rev-parse HEAD)
-if run_install "$H12" USAP_VERSION=9.9.9; then fail "pinned install pulled or accepted a git checkout"; fi
-grep -q "checkout v9.9.9" "$WORK/last.log" && grep -q "fetch --tags" "$WORK/last.log" || { cat "$WORK/last.log" >&2; fail "pinned install did not print the git hint"; }
+if run_install "$H12" "USAP_VERSION=$VERSION"; then fail "pinned install pulled or accepted a git checkout"; fi
+if ! grep -Fq "checkout v$VERSION" "$WORK/last.log" || ! grep -q "fetch --tags" "$WORK/last.log"; then
+  cat "$WORK/last.log" >&2; fail "pinned install did not print the git hint"
+fi
 [ "$(git -C "$T12" rev-parse HEAD)" = "$before" ] && [ ! -e "$T12/newer.txt" ] || fail "pinned install pulled the checkout"
 pass "USAP_VERSION with a git checkout prints the git hint and does not pull"
 

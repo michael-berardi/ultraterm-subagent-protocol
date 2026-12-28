@@ -1,25 +1,41 @@
 # UltraTerm integration
 
-Optional host mapping for USAP 1.11.0. Installing the portable skill does not implement these controls or change routing, credentials, dependencies, or global defaults. The public skill and bundled host skill have independent release histories.
+Optional host mapping for USAP 1.12.0. Installing the portable skill does not implement these controls or change routing, credentials, dependencies, or global defaults. The public skill and bundled host skill have independent release histories.
 
 ## Inspect the running host
 
-Use `ultraterm_subagents` for parent dispatch and `ultraterm_hub` for parent inspection and coordination (or `usap_subagents` and `usap_hub` in Gauss). The hub exposes `list`, `status`, finite `wait`, `cancel`, `send`, `redirect` (append steering instructions without cancelling or granting permissions), `inbox`, metadata-only `diagnose`, explicit `resume`, read-only `routes`, and `record-outcome` (`pass` or `fail` after verifying a task-classed run). Check the actual session schema: a checkout or installed package can differ from a running session. Children must not invoke parent dispatch or launch other agents.
+Check the actual session schema: a checkout or installed package can differ from a running session. Children must not invoke parent dispatch or launch other agents. Tool availability, hub actions and capacity limits are host-specific.
 
-### Lazy-by-default tool loading (zero upfront cost)
+## Gauss (`2.3.5`)
 
-Current UltraTerm-family hosts keep subagent and checklist/plan tools unloaded by default so simple or single-agent turns pay zero tool-schema or prompt-guidance overhead, then activate them on demand without reducing functionality:
+Gauss declares tools eagerly, including in headless mode. The tool list is static for each role:
 
-- **Steak Pi (`0.54.0`+):** `ultraterm_subagents`, `ultraterm_hub`, and `todo` are deferred by default across interactive (`tui`), `rpc`, `print`, `json`, and `local` modes. They activate on demand via `load_tools`, explicit planning/delegation prompt intent, an existing session plan or subagent run, or long-work thresholds (opt out via `--tools` or host defer settings).
-- **Steak DSH (`0.25.0`+):** subagent tools and `tool-todo` remain behind `more_tools` by default (zero upfront schema cost until loaded; `--long` preloads).
-- **Gauss (`2.1.34`+):** `usap_subagents` and `usap_hub` are always declared, also in headless runs (`gauss -p`); workers themselves do not get them. The fields differ from Steak Pi: up to 32 tasks, each with its own `cwd`, `kind` (a list of routes; offered only when the user named some in `config.json`), `provider`, `model`, `effort`, `ownedPaths` and `dependsOn`; `constraints` on the run reaches every worker. Workers always have a shell, and there is no read-only mode, image flag, profile or per-worker cancel: write a read-only limit into the task and cancel the whole run. The hub knows `list`, `status`, `wait` and `cancel`; `wait` without a time lasts until the run ends, the user writes or the longest allowed call is over.
-- **Dynamic MCP refresh on `agy` ACP hosts:** hosts running over `agy acp` advertise `capabilities.tools.listChanged: true` and emit `notifications/tools/list_changed` over Streamable HTTP SSE when lazy tools activate, so newly loaded subagent or `todo` tools become callable within the same turn without restarting the ACP session. On `agy` MCP bridges, keep non-error tool output bounded below the 10 KiB disk-spill threshold and cap foreground shell timeouts below the ~180 s transport cutoff (use detached background jobs for longer commands).
+| Role | Tools |
+|---|---|
+| Parent | `bash`, `todo`, `usap_subagents`, `usap_hub` |
+| Worker | `bash`, `todo` |
 
-A run requests one worker per task (up to 64 tasks per run; check the session schema). How many run at once is set by host capacity across two tiers: a **session tier** inside one session and a **machine tier** shared across all local UltraTerm terminals and Pi sessions on the same computer via cross-process provider-bucketed and global launch slot leases with FIFO queuing and fail-closed dead-PID reclaim. Both tiers default to the machine's adaptive ceiling (two workers per core or one per 2 GiB of memory, whichever is lower, clamped to 4–64) and can be overridden per provider or globally in operator capacity config (`~/.config/steak-pi/usap-caps.json`). A provider that rate-limits is throttled separately. Excess leaves queue and start as slots free; never spin-poll or re-dispatch queued leaves when sibling terminals are busy.
+Dispatch up to 32 tasks per run with `usap_subagents`. The default is 8 concurrent workers per process, independent of Steak Pi's shared leases. The `maxTurns` ceiling is 1000 per worker.
+
+For example, after dispatch use `usap_hub` with `{"action":"status","runId":"<run-id>"}` to inspect a run. Use `list`, `status`, bounded `wait` or run-level `cancel` for lifecycle control. In the TUI, active runs appear in a boxed panel; click to expand details. Read the results before accepting a review.
+
+## Steak DSH (`0.25.0`+)
+
+Subagent tools and `tool-todo` remain behind `more_tools` by default (zero upfront schema cost until loaded; `--long` preloads).
+
+## Steak Pi (`0.54.0`+)
+
+`ultraterm_subagents`, `ultraterm_hub`, and `todo` are deferred by default across interactive (`tui`), `rpc`, `print`, `json`, and `local` modes. They activate on demand via `load_tools`, explicit planning/delegation prompt intent, an existing session plan or subagent run, or long-work thresholds (opt out via `--tools` or host defer settings).
+
+On Steak Pi's dynamic `agy acp` bridge, `capabilities.tools.listChanged: true` enables `notifications/tools/list_changed` over Streamable HTTP SSE when lazy tools activate. Notification delivery is not a completed `tools/list` refresh; check that the client re-listed before using new tools. Keep non-error tool output below the 10 KiB disk-spill threshold and foreground shell timeouts below the ~180 s transport cutoff (use detached background jobs for longer commands).
+
+Use `ultraterm_subagents` for parent dispatch and `ultraterm_hub` for parent inspection and coordination. The Pi hub exposes `list`, `status`, finite `wait`, `cancel`, `send`, `redirect` (append steering instructions without cancelling or granting permissions), `inbox`, metadata-only `diagnose`, explicit `resume`, read-only `routes`, and `record-outcome` (`pass` or `fail` after verifying a task-classed run).
+
+A Steak Pi run requests one worker per task (up to 64 tasks per run; check the session schema). How many run at once is set by host capacity across two tiers: a **session tier** inside one session and a **machine tier** shared across all local UltraTerm terminals and Pi sessions on the same computer via cross-process provider-bucketed and global launch slot leases with FIFO queuing and fail-closed dead-PID reclaim. Both tiers default to the machine's adaptive ceiling (two workers per core or one per 2 GiB of memory, whichever is lower, clamped to 4–64) and can be overridden per provider or globally in operator capacity config (`~/.config/steak-pi/usap-caps.json`). A provider that rate-limits is throttled separately. Excess leaves queue and start as slots free; never spin-poll or re-dispatch queued leaves when sibling terminals are busy.
 
 Select an authorized run-level `model` or `profile`, never both. Explicit `model` or `profile` overrides on worker or scout waves require `routeReason` (reviewer-only waves are exempt); explicit `high` or `xhigh` `thinking` requires `thinkingReason`. Optional per-task `taskClass` names an operator-configured routing slug (unconfigured slugs are ignored with a note). Do not infer model/account availability, billing permission, or provider defaults from this mapping.
 
-## Explicit budgets and background dispatch
+### Explicit budgets and background dispatch
 
 - `timeoutMs`: default 600,000 ms (10 minutes), minimum 1,000 ms, maximum 28,800,000 ms (8 hours). This is an absolute run deadline including queue time (session and machine queues) — budget for contention when sibling terminals share the machine.
 - `maxTurns`: default 64, minimum 1, maximum 2048 assistant turns per worker. A larger ceiling requires an explicit budget; it is not the default.
@@ -28,7 +44,7 @@ Select an authorized run-level `model` or `profile`, never both. Explicit `model
 
 Prefer foreground dispatch. Use `background: true` only when the parent has useful work during execution, then make one bounded `wait` sized near expected runtime (up to 600,000 ms) rather than looping on short waits or `status`. Background dispatch holds a bounded startup window (up to ~25 seconds, capped at 30 seconds) until each launched worker produces first model output: a pre-output failure (router refusal, auth, route, spawn, or first-request error) fails the dispatch synchronously and cancels siblings (except implicit quota or usage-limit fall-throughs to the next configured tier inside the same call). Background is not detached execution.
 
-## Execution harnesses (`harness`)
+### Execution harnesses (`harness`)
 
 `harness` selects the worker runtime (`pi`, `claude-code`, `steak-dsh`, or `agy`; default `pi`):
 
@@ -37,12 +53,12 @@ Prefer foreground dispatch. Use `background: true` only when the parent has usef
 - **`steak-dsh`:** Headless DSH CLI with the Steak DSH bundle on an exact `steak-dsh/<provider>/<model-id>` registry route (API-key authentication only; OAuth-only logins are refused; text-only, so `requireImages: true` is refused). Enforces `--owned-path` and `--no-shell` unless `allowBash: true`; reads are not confined to `cwd` (`readPaths` are validated at dispatch and listed in the prompt). Relay steering (`hub send` / `redirect`) is unsupported and fails with a named error; no `forkFrom` or resume `model` override. Explicit `resume` continues via `--session-id` when a `dshSessionId` was recorded (otherwise resume refuses cleanly). Supports stalled-stream detection paused while a tool call is open.
 - **`agy`:** Runs an exact `agy/<model-id>` route (or the operator's configured `agy` default) over `agy acp --process-per-session` through Pi's guarded tool sandbox (empty native bridge tools plus a loopback MCP server so every tool runs under Pi's guards). Supports `ownedPaths`, `readPaths`, `ultraterm_relay` steering, checkpoints/resume, and worktree isolation. `forkFrom` and resume `model` override remain native-`pi`-only.
 
-## Intra-run DAG handoffs and board citations
+### Intra-run DAG handoffs and board citations
 
 - **Bounded intra-run dependencies (`dependsOn`):** A task may declare `dependsOn` listing sibling task labels or IDs to express a bounded acyclic handoff (such as `author -> verifier`) inside one `ultraterm_subagents` run. Dispatch validates the graph up front and fails closed on cycles or unknown references. Dependent tasks stay queued until all listed predecessors finish, then receive auto-forwarded compact predecessor pointers (label, state, worktree path/branch ref when isolated, changed paths, and board sequence reference or bounded summary) without waking the parent for an extra round-trip. Because `timeoutMs` is an absolute run deadline including queue and wait time, set the run's `timeoutMs` to cover the entire dependency chain. If a predecessor fails, aborts, or times out, dependent tasks settle cleanly as aborted rather than hanging. Unbounded peer ping-pong loops are disallowed; the parent still owns final judgment and integration.
 - **Zero-copy `#seq` / `seqs` board citations:** The run relay maintains a bounded, append-only per-run message log cleaned up when the run is retired. Workers with a board-read tool read entries non-destructively via `ultraterm_relay` with `operation: "read"` (supporting `afterSeq`, `seqs`, and `limit`), while existing destructive inbox polling remains separate for backwards compatibility. Parents fetch specific cited messages via `ultraterm_hub` `inbox` with `seqs`. Cite `#seq` references only when the recipient harness exposes a board-read tool; when a recipient cannot read the board (for example, harnesses that relay only through assistant text or have no relay channel), pass a file path or a short bounded summary instead.
 
-## Permissions, `readPaths`, worktree isolation, and evidence
+### Permissions, `readPaths`, worktree isolation, and evidence
 
 Read-only leaves omit `ownedPaths`. Editing requires `mayEdit: true` with exact exclusive `ownedPaths` under `cwd`; do not use broad parent directories to hide ownership conflicts. When a read-only leaf (`mayEdit: false`) needs artifacts outside `cwd` (captures, screenshots, or job reports that must not be staged inside a project checkout), declare `readPaths`: existing real directories (no files or symlinks) strictly below allowed private agent artifact homes (never `/`, `$HOME`, a project checkout, or the job home itself). `readPaths` cannot combine with `mayEdit: true`, is validated at dispatch and re-checked at launch and read time, and is refused on explicit Claude API routes. Guarded file tools enforce path checks, but `allowBash` grants unsandboxed shell access that can bypass ownership. Read-only Claude reviewers receive no Bash even if requested; stage evidence under `cwd` or a granted `readPaths` directory instead. These are tool controls, not OS isolation.
 
@@ -50,11 +66,11 @@ Read-only leaves omit `ownedPaths`. Editing requires `mayEdit: true` with exact 
 
 `requireImages: true` requests an advertised image-capable route (refused on text-only `steak-dsh`); it is not proof an image was read. Claude Code reads staged image files under `cwd` or a declared `readPaths` root with native Read rather than inline attachments. Inspect actual tool results and route receipts. Peer relay, native session continuation, warm forking, image transport, and permission rules vary by harness; do not assume native Pi behavior on another harness. Peer messages never authorize scope or permission changes.
 
-## Todo tracking of delegated leaves
+### Todo tracking of delegated leaves
 
 In Steak Pi, the `todo` tool maintains one private phased plan per native session (`.steak-pi/todo/<namespace>/`), never shared with or written by child workers, and nothing marks items automatically. When a plan is active, the parent owns every transition for delegated leaves: mark dispatched leaves `start` (using bulk `items` for atomic multi-leaf waves), record `done` only after parent integration and verification (never when a worker merely reports `done`), record `block` with a named cause on failure, timeout, or partial budget stop, and run `view` once before the final answer to reconcile every item.
 
-## Checkpoints, warm forking, failover, and explicit continuation
+### Checkpoints, warm forking, failover, and explicit continuation
 
 A parent with a persistent session file retains private disk checkpoints and available native worker history. Memory-only operation has no durable recovery. Persistence errors and unreadable checkpoints must be surfaced rather than treated as healthy recovery.
 
@@ -67,7 +83,7 @@ Resume creates a successor run for unfinished tasks only; completed tasks never 
 
 A continued worker uses available persisted history. Inspect partial edits and external side effects first: resume is not rollback, a transaction, or exactly-once execution. A refused continuation requires a newly scoped task, not silent route changes or budget inflation.
 
-## Diagnostics and completion
+### Diagnostics and completion
 
 `diagnose` reports state, budgets, observed turns, tool successes/errors, progress age, checkpoint health, persistence mode, truncation, `launchQueue` / `lastLaunchQueue` contention (`session_capacity` or `launch_capacity` with live session/machine slot owners), and deterministic stall signals (`stalledTasks`, `unansweredRequests`, `awaitingDependencies`) where available. Idle-stream watchdogs pause during active tool execution and surface stalled streams cleanly without waiting out the full run deadline. Progress views report route-fallback hops, worktree branches, and dependency states deterministically; hosts must not spawn separate LLM narrator or monitor agents for status or stall polling. Inspect failure reasons, checkpoint errors, and warnings; do not read `done` alone as acceptance.
 
@@ -75,6 +91,6 @@ Background completion is intended to be buffered while the parent is busy and de
 
 ## Verification scope
 
-Checked on 2026-10-24: the current parent schema and live foreground dispatch, `status`, `diagnose`, and bounded `wait` were exercised. A completed-run `resume` request refused with no unfinished tasks; no successor was launched. Diagnostics reported checkpointed persistence and successful tool use. Budget defaults/ranges, resume guards, and passive delivery were also inspected in the installed host source. Those inspections do not prove crash/restart recovery, actual timeout enforcement, every harness, or idle-delivery timing end to end. The 1.7.0 intra-run `dependsOn`, non-destructive board reads (`operation: "read"` / `seqs`), automatic `workspace` worktrees, warm `forkFrom`, implicit mid-run failover, explicit resume replacement routes, idle-stream watchdogs, and deterministic stall diagnostics are documented here as optional target host contracts and were not part of the 2026-10-24 inspection; later host-source audits against Steak Pi, Steak DSH, and Gauss refined the `wait` bound, `readPaths`, `steak-dsh` and `agy` harness boundaries, clean-repo `workspace: "auto"` rules, cross-process machine slots, parent-owned `todo` tracking, lazy-by-default zero-cost tool loading (`load_tools` / `more_tools`), and mid-turn `agy` ACP `notifications/tools/list_changed` refresh. Verify these against the running host's live schema and runtime tests before relying on them. Offline tests in this repository are synthetic documentation-contract checks, not host runtime tests. Revalidate those behaviors on the target host before relying on them.
+Checked on 2026-10-24: the Steak Pi parent schema and live foreground dispatch, `status`, `diagnose`, and bounded `wait` were exercised. A completed-run `resume` request refused with no unfinished tasks; no successor was launched. Diagnostics reported checkpointed persistence and successful tool use. Budget defaults/ranges, resume guards, and passive delivery were also inspected in the installed host source. Those inspections do not prove crash/restart recovery, actual timeout enforcement, every harness, or idle-delivery timing end to end. The 1.7.0 intra-run `dependsOn`, non-destructive board reads (`operation: "read"` / `seqs`), automatic `workspace` worktrees, warm `forkFrom`, implicit mid-run failover, explicit resume replacement routes, idle-stream watchdogs, and deterministic stall diagnostics are documented here as optional target host contracts and were not part of the 2026-10-24 inspection. Later source audits inform the host-specific mappings above. Offline tests in this repository are synthetic documentation-contract checks, not host runtime tests. Verify capabilities against the running host's schema and runtime tests.
 
 The portable release does not bump a host checkpoint or telemetry schema. Honor the host's own compatibility checks rather than equating public skill versions with runtime schema versions.

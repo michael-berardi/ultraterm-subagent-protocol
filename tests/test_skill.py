@@ -64,6 +64,19 @@ class SkillContractTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, SKILL)
 
+
+    def test_native_dispatch_and_path_ownership(self) -> None:
+        self.assertRegex(SKILL, r"(?i)parents and workers.*prefer native USAP tools over raw CLI agents in bash")
+        dispatch = SKILL.split("## Dispatch contract", 1)[1].split("\n## ", 1)[0]
+        self.assertRegex(dispatch, r"workers must not .*spawn children.*nested CLI agents")
+        self.assertIn("declare disjoint `ownedPaths` for every editing worker", dispatch)
+        self.assertIn("omit writable paths for read-only workers", dispatch)
+
+    def test_execution_completion_is_not_review_acceptance(self) -> None:
+        gate = SKILL.split("## Integration gate", 1)[1].split("\n## ", 1)[0]
+        self.assertRegex(gate, r"`completed`.*execution.*not review acceptance")
+        self.assertRegex(gate, r"Reconcile.*`REQUEST_CHANGES`.*partial output before claiming verification")
+
     def test_repository_has_required_public_files(self) -> None:
         for path in (
             "README.md",
@@ -175,7 +188,7 @@ class RecoveryContractTests(unittest.TestCase):
 
     def test_release_version_and_pinned_install_agree(self) -> None:
         version = re.search(r"(?m)^  version: (\d+\.\d+\.\d+)$", SKILL).group(1)
-        self.assertEqual(version, "1.11.0")
+        self.assertEqual(version, "1.12.0")
         self.assertIn(f"USAP_VERSION={version}", GUIDE)
         self.assertIn(f"--branch v{version}", GUIDE)
         self.assertRegex(self.changelog, rf"(?m)^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$")
@@ -420,26 +433,42 @@ class RecoveryContractTests(unittest.TestCase):
             self.assertIn(phrase, self.mapping)
         self.assertNotIn("regardless of `dependsOn` ordering", self.mapping)
 
-    def test_v1100_lazy_zero_cost_loading_rules_and_host_mappings(self) -> None:
-        self.assertIn(
-            "On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default for zero upfront cost and activate them only when needed.",
-            SKILL,
+    def host_section(self, name: str) -> str:
+        section = re.search(rf"(?ms)^## {re.escape(name)} .*?(?=^## |\Z)", self.mapping)
+        self.assertIsNotNone(section, name)
+        return section.group()
+
+    def test_gauss_eager_tools_and_process_limits(self) -> None:
+        gauss = self.host_section("Gauss")
+        rows = re.findall(r"(?m)^\| (Parent|Worker) \| ([^|]+) \|$", gauss)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(
+            {role: sorted(re.findall(r"`(\w+)`", tools)) for role, tools in rows},
+            {"Parent": ["bash", "todo", "usap_hub", "usap_subagents"], "Worker": ["bash", "todo"]},
         )
-        for phrase in (
-            "Lazy-by-default tool loading (zero upfront cost)",
-            "Steak Pi (`0.54.0`+)",
-            "Steak DSH (`0.25.0`+)",
-            "Gauss (`2.1.34`+)",
-            "`load_tools`",
-            "`more_tools`",
-            "`usap_subagents`",
-            "`usap_hub`",
-            "capabilities.tools.listChanged: true",
-            "notifications/tools/list_changed",
-            "10 KiB",
-            "~180 s",
+        self.assertRegex(gauss, r"eager.*headless")
+        self.assertIn("32 tasks per run", gauss)
+        self.assertRegex(gauss, r"default.*8 concurrent workers per process")
+        self.assertIn("independent of Steak Pi's shared leases", gauss)
+        self.assertRegex(gauss, r"`maxTurns`.*1000 per worker")
+        self.assertRegex(gauss, r"boxed panel.*click to expand")
+        self.assertNotRegex(gauss, r"(?i)lazy|load_tools|listChanged|list_changed|SSE\b|`bash`-only|zero-churn")
+        self.assertNotRegex(gauss, r"\b(resume|diagnose|send|ultraterm_hub|ultraterm_subagents)\b")
+
+    def test_deferred_tools_and_refresh_are_host_specific(self) -> None:
+        self.assertIn("On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default", SKILL)
+        pi = self.host_section("Steak Pi")
+        dsh = self.host_section("Steak DSH")
+        self.assertIn("`more_tools`", dsh)
+        self.assertIn("`tool-todo`", dsh)
+        self.assertNotIn("`load_tools`", dsh)
+        for term in (
+            "`load_tools`", "`ultraterm_subagents`", "`ultraterm_hub`", "`resume`", "`diagnose`", "`send`",
+            "64 tasks per run", "cross-process", "`agy acp`", "capabilities.tools.listChanged: true",
+            "notifications/tools/list_changed", "`tools/list`", "10 KiB", "~180 s",
         ):
-            self.assertIn(phrase, self.mapping)
+            self.assertIn(term, pi)
+        self.assertNotIn("`usap_subagents`", pi)
 
     def test_omp_mapping_stays_portable_without_steak_pi(self) -> None:
         for phrase in (

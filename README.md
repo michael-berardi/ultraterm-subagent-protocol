@@ -59,8 +59,9 @@ The agent first decides whether delegating will get a correct result sooner. If 
 ## Privacy
 
 - The skill is plain text. It makes no network calls and has no telemetry.
-- The optional `update.py` checks for a new version anonymously, at most daily. `USAP_NO_UPDATE_CHECK=1` turns that off.
-- Your agent still sends prompts to its model provider. Stored files and removal: [PRIVACY.md](PRIVACY.md)
+- The optional `update.py` checks for updates anonymously, at most daily (`USAP_NO_UPDATE_CHECK=1` disables it).
+- Stored locally: only the skill folder and update cache. Your agent still sends prompts to its model provider.
+- To remove it, delete the skill folder and cache. Full details: [PRIVACY.md](PRIVACY.md).
 
 ## License
 

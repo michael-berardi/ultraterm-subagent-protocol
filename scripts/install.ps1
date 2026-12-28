@@ -28,6 +28,24 @@ function Install-Usap {
 
   function Get-SkillField([string]$path, [string]$field) {
     $text = Get-Content -LiteralPath $path -Raw
+    if ($field -eq 'version') {
+      # Read only metadata.version in the release front matter, never a body example.
+      $lines = $text -split '\r?\n'
+      if ($lines[0] -notmatch '^---\s*$') { return '' }
+      $metadata = $false
+      $version = ''
+      foreach ($line in ($lines | Select-Object -Skip 1)) {
+        if ($line -match '^---\s*$') { return $version }
+        if ($line -match '^\S') { $metadata = $line -cmatch '^metadata:\s*$' }
+        if ($metadata -and $line -cmatch '^  version:') {
+          if ($version) { return '' }
+          $match = [regex]::Match($line, '^  version:\s*([0-9][0-9A-Za-z.+-]*)\s*$')
+          if (-not $match.Success) { return '' }
+          $version = $match.Groups[1].Value
+        }
+      }
+      return ''
+    }
     $m = [regex]::Match($text, "(?m)^\s*$field\s*:\s*(\S+)\s*$")
     if ($m.Success) { return $m.Groups[1].Value }
     return ''
@@ -45,8 +63,9 @@ function Install-Usap {
   if (-not $userHome) { throw 'USAP install: cannot find your home folder (USERPROFILE is not set).' }
   $skillsDir = if ($env:USAP_SKILLS_DIR) { $env:USAP_SKILLS_DIR } else { Join-Path (Join-Path (Join-Path $userHome '.config') 'agents') 'skills' }
   $skillsDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($skillsDir)
+  $pin = $env:USAP_VERSION -creplace '^v', ''
   if ($env:USAP_RELEASE_BASE) { $base = $env:USAP_RELEASE_BASE }
-  elseif ($env:USAP_VERSION) { $base = "https://github.com/$repo/releases/download/v$($env:USAP_VERSION.TrimStart('v'))" }
+  elseif ($env:USAP_VERSION) { $base = "https://github.com/$repo/releases/download/v$pin" }
   else { $base = "https://github.com/$repo/releases/latest/download" }
 
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ("usap-install-" + [guid]::NewGuid().ToString('N'))
@@ -77,6 +96,9 @@ function Install-Usap {
     if ($gotName -ne $name) { throw "the download is for '$gotName', not $name; nothing was installed." }
     $version = Get-SkillField $skillFile 'version'
     if (-not $version) { throw 'cannot read the version from SKILL.md in the download; nothing was installed.' }
+    if ($env:USAP_VERSION -and $version -cne $pin) {
+      throw "version mismatch: USAP_VERSION requested $env:USAP_VERSION but the download declares $version; nothing was installed."
+    }
 
     $target = Join-Path $skillsDir $name
     # A symlinked or junctioned skill folder is never replaced: removing it could delete what it points at.
@@ -97,7 +119,7 @@ function Install-Usap {
       if ($code -ne 0) { throw "cannot read the git status of $target; nothing was changed." }
       if ($changes) { throw "$target is a git checkout with local changes; it was not changed. Commit, stash or move those changes aside, then run this again." }
       if ($env:USAP_VERSION) {
-        throw "$target is a git checkout, and USAP_VERSION asks for a pinned release, so it was not pulled or changed. Pin it yourself with git: git -C `"$target`" fetch --tags; git -C `"$target`" checkout v$($env:USAP_VERSION.TrimStart('v'))"
+        throw "$target is a git checkout, and USAP_VERSION asks for a pinned release, so it was not pulled or changed. Pin it yourself with git: git -C `"$target`" fetch --tags; git -C `"$target`" checkout v$pin"
       }
       Write-Host "$target is a git checkout; updating it with git pull --ff-only..."
       $prevPrompt = $env:GIT_TERMINAL_PROMPT
@@ -122,26 +144,36 @@ function Install-Usap {
     $previous = ''
     if (Test-Path -LiteralPath (Join-Path $target 'SKILL.md')) { $previous = Get-SkillField (Join-Path $target 'SKILL.md') 'version' }
 
-    # Swap with renames: the old copy moves aside, the new one moves in, then the old one is removed.
+    # Keep the old copy until the replacement passes its health check.
+    $backup = $null
     if (Test-Path -LiteralPath $target) {
       $backup = Join-Path $skillsDir (".$name.old." + [guid]::NewGuid().ToString('N'))
       try { Move-Item -LiteralPath $target -Destination $backup }
       catch { throw "cannot move the previous copy aside at $target ($($_.Exception.Message)); nothing was changed." }
-      try { Move-Item -LiteralPath $stage -Destination $target }
-      catch {
-        Move-Item -LiteralPath $backup -Destination $target
-        throw "cannot put the new copy in place at $target ($($_.Exception.Message)); the previous copy was restored."
-      }
-      $stage = $null
-      [IO.Directory]::Delete($backup, $true)
-    } else {
-      Move-Item -LiteralPath $stage -Destination $target
-      $stage = $null
     }
-
-    # Health check: the installed SKILL.md must declare the version that was downloaded.
-    $installed = Get-SkillField (Join-Path $target 'SKILL.md') 'version'
-    if ($installed -ne $version) { throw "the installed copy at $target reports '$installed', not $version." }
+    $swapped = $false
+    try {
+      Move-Item -LiteralPath $stage -Destination $target
+      $swapped = $true
+      $installed = Get-SkillField (Join-Path $target 'SKILL.md') 'version'
+      if ($installed -cne $version) { throw "the installed copy at $target reports '$installed', not $version" }
+    } catch {
+      $failure = $_.Exception.Message
+      try {
+        # Return the rejected copy to staging for cleanup in finally.
+        if ($swapped -and (Test-Path -LiteralPath $target)) {
+          Move-Item -LiteralPath $target -Destination $stage
+        }
+        if ($backup) { Move-Item -LiteralPath $backup -Destination $target }
+      } catch {
+        if ($backup) { throw "$failure; cannot restore the previous copy from $backup ($($_.Exception.Message))." }
+        throw "$failure; cannot move the failed copy aside ($($_.Exception.Message))."
+      }
+      if ($backup) { throw "$failure; the previous copy was restored." }
+      throw "$failure; nothing was installed."
+    }
+    $stage = $null
+    if ($backup) { [IO.Directory]::Delete($backup, $true) }
 
     if ($previous) { Write-Host "Upgraded USAP from $previous to $version." }
     else { Write-Host "USAP $version installed." }

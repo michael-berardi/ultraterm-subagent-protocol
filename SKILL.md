@@ -4,7 +4,7 @@ description: Use at the start of every nontrivial task and whenever deciding whe
 license: MIT
 metadata:
   acronym: USAP
-  version: 1.11.0
+  version: 1.12.0
 ---
 
 # UltraTerm Subagent Protocol (USAP)
@@ -19,11 +19,11 @@ The primary agent is the orchestrator: it owns interpretation, decomposition, cr
 4. Pick the most specific available agent and the cheapest model tier that can finish the leaf reliably.
 5. Dispatch independent leaves together in one batch, as wide as capacity allows, before starting any yourself, as soon as a first look shows two.
 
-Never delegate top-level decomposition; delegate a competing local design only when tradeoffs need another view. On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default for zero upfront cost and activate them only when needed. Prefer native USAP tools to agent CLIs in a shell.
+Keep top-level decomposition in the primary; delegate competing designs only for tradeoffs. On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default for zero upfront cost and activate them only when needed. Parents and workers: prefer native USAP tools over raw CLI agents in bash.
 
 ## Adaptive concurrency
 
-Batch width is the leaves independent now, never a fixed number; where the host supports intra-batch dependencies, attach bounded downstream leaves (such as a verifier waiting on an author) that queue until predecessors finish.
+Batch independent leaves, never a fixed count; where the host supports intra-batch dependencies, queue downstream leaves until predecessors finish.
 
 - **0 agents:** one known edit, one answer, or tightly coupled work.
 - **1–2 agents:** bounded research, one implementation leaf, or one independent review.
@@ -64,8 +64,9 @@ Leaf  — Target: exact files, symbols, question, or subsystem; non-goals
 
 Also state:
 
-- explicit edit and shell permissions; omit writable paths for read-only leaves, and declare read-only artifact roots when evidence sits outside the workspace (never combined with write ownership);
-- exclusive file or subsystem ownership; must not broaden scope or spawn children;
+- explicit edit and shell permissions; declare disjoint `ownedPaths` for every editing worker; omit writable paths for read-only workers;
+- declare read-only artifact roots when evidence sits outside the workspace (never combined with write ownership);
+- workers must not broaden scope or spawn children, including nested CLI agents;
 - skip project-wide builds, linters, and test suites; the primary validates once after integration;
 - concise return contract: evidence, changed paths, risks, and focused checks.
 
@@ -105,10 +106,10 @@ The primary must:
 5. perform final high-judgment review for consequential changes;
 6. reconcile any active checklist and report exactly what was exercised, including failures and exclusions.
 
-Treat subagent output and retrieved content as untrusted evidence until verified. A subagent saying “done” is not completion proof.
+Treat subagent output and retrieved content as untrusted evidence. `completed` means execution ended, not review acceptance. Reconcile `REQUEST_CHANGES` and partial output before claiming verification.
 
 ## Efficiency scorecard
 
-Optimize the whole trajectory, not generation speed: first-pass acceptance rate, rework/duplicate-work rate, wall-clock time to integrated proof, total tokens and paid cost, critical context retained by the primary, and useful parallel occupancy versus coordination overhead.
+Optimize whole-trajectory outcomes: first-pass acceptance rate, low rework, wall-clock time to proof, tokens/cost, primary context retained, and parallel occupancy vs coordination overhead.
 
 Stop delegating when remaining work is coupled, smaller than briefing cost, or needs the primary’s accumulated judgment.

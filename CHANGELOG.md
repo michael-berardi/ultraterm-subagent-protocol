@@ -4,6 +4,15 @@ All notable changes to the UltraTerm Subagent Protocol are documented here.
 The canonical version is `metadata.version` in [`SKILL.md`](SKILL.md) and
 follows [Semantic Versioning](https://semver.org/).
 
+## [1.12.0] - 2026-12-28
+
+### Changed
+- `SKILL.md`: require disjoint `ownedPaths` on editing workers, forbid nested CLI agents in workers, and distinguish execution `completed` from review acceptance (`REQUEST_CHANGES` / partial output).
+- `references/ultraterm.md`: split host-specific Gauss, Steak Pi, and Steak DSH mappings so Gauss eager tool declarations (4 parent / 2 worker), 32-task runs, process-local concurrency, and supported hub actions are never conflated with Steak Pi lazy-loading or cross-process lease controls.
+
+### Fixed
+- `scripts/install.sh` & `scripts/install.ps1`: validate requested `USAP_VERSION` against front-matter `metadata.version` before swapping, and keep the previous copy through the post-swap health check so failed installs roll back cleanly.
+
 ## [1.11.0] - 2026-12-24
 
 ### Changed
@@ -116,6 +125,7 @@ Wording and consistency fixes; no new protocol sections.
 - First public release: routing pass, adaptive concurrency, capability
   routing, dispatch contract, integration gate and efficiency scorecard.
 
+[1.12.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.8.0...v1.9.0
