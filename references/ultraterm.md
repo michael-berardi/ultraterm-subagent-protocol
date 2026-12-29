@@ -1,12 +1,12 @@
 # UltraTerm integration
 
-Optional host mapping for USAP 1.12.0. Installing the portable skill does not implement these controls or change routing, credentials, dependencies, or global defaults. The public skill and bundled host skill have independent release histories.
+Optional host mapping for USAP 1.13.0. Installing the portable skill does not implement these controls or change routing, credentials, dependencies, or global defaults. The public skill and bundled host skill have independent release histories.
 
 ## Inspect the running host
 
 Check the actual session schema: a checkout or installed package can differ from a running session. Children must not invoke parent dispatch or launch other agents. Tool availability, hub actions and capacity limits are host-specific.
 
-## Gauss (`2.3.5`)
+## Gauss (`2.3.12`)
 
 Gauss declares tools eagerly, including in headless mode. The tool list is static for each role:
 
@@ -15,7 +15,7 @@ Gauss declares tools eagerly, including in headless mode. The tool list is stati
 | Parent | `bash`, `todo`, `usap_subagents`, `usap_hub` |
 | Worker | `bash`, `todo` |
 
-Dispatch up to 32 tasks per run with `usap_subagents`. The default is 8 concurrent workers per process, independent of Steak Pi's shared leases. The `maxTurns` ceiling is 1000 per worker.
+Dispatch up to 32 tasks per run with `usap_subagents`. The default is 8 concurrent workers per usage provider (`--max-workers`, cap 32 per provider), within a shared process cap of `max(64, 4 × --max-workers)` bounded at 128 (so queuing on one provider does not block another while global capacity remains), independent of Steak Pi's shared leases. The `maxTurns` ceiling is 1000 per worker.
 
 For example, after dispatch use `usap_hub` with `{"action":"status","runId":"<run-id>"}` to inspect a run. Use `list`, `status`, bounded `wait` or run-level `cancel` for lifecycle control. In the TUI, active runs appear in a boxed panel; click to expand details. Read the results before accepting a review.
 

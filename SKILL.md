@@ -1,37 +1,37 @@
 ---
 name: ultraterm-subagent-protocol
-description: Use at the start of every nontrivial task and whenever deciding whether, how, or where to delegate work to subagents. Optimizes parallelism, context isolation, model cost, first-pass quality, and total completed work.
+description: Use at the start of nontrivial tasks and whenever deciding whether or how to delegate to subagents. Optimizes parallelism, context isolation, cost, first-pass quality, and completed work.
 license: MIT
 metadata:
   acronym: USAP
-  version: 1.12.0
+  version: 1.13.0
 ---
 
 # UltraTerm Subagent Protocol (USAP)
 
-The primary agent is the orchestrator: it owns interpretation, decomposition, cross-task contracts, consequential judgment, integration, verification, and the final answer. Subagents are bounded execution capacity, not replacement orchestrators.
+The primary agent owns interpretation, decomposition, cross-task contracts, judgment, integration, verification, and the final answer. Subagents are bounded execution capacity, not replacement orchestrators.
 
 ## Start-of-task routing pass
 
-1. Identify the deliverable and hard acceptance criteria.
-2. Draw the dependency boundary: which leaves are independent now, which require earlier output, and which touch shared mutable state.
-3. Decide whether delegation improves **time to a correct result**. Do simple, sequential, tightly coupled, or judgment-heavy work directly.
-4. Pick the most specific available agent and the cheapest model tier that can finish the leaf reliably.
-5. Dispatch independent leaves together in one batch, as wide as capacity allows, before starting any yourself, as soon as a first look shows two.
+1. Define the deliverable and acceptance criteria.
+2. Map dependencies: independent leaves, sequential outputs, and shared mutable state.
+3. Delegate only if it improves **time to a correct result**; do simple, sequential, coupled, or judgment-heavy work directly.
+4. Pick the best-fit agent and cheapest model tier that finishes reliably.
+5. Dispatch independent leaves in one batch (up to capacity) before starting any yourself once a first look shows two.
 
-Keep top-level decomposition in the primary; delegate competing designs only for tradeoffs. On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default for zero upfront cost and activate them only when needed. Parents and workers: prefer native USAP tools over raw CLI agents in bash.
+Keep decomposition in the primary; delegate competing designs only for tradeoffs. On hosts with lazy tool loading, keep subagent and checklist tools unloaded by default and load only when needed. Parents and workers: prefer native USAP tools over raw CLI agents in bash.
 
 ## Adaptive concurrency
 
 Batch independent leaves, never a fixed count; where the host supports intra-batch dependencies, queue downstream leaves until predecessors finish.
 
-- **0 agents:** one known edit, one answer, or tightly coupled work.
-- **1–2 agents:** bounded research, one implementation leaf, or one independent review.
-- **3 or more agents:** one per disjoint file set, subsystem, audit, or evidence source. Twenty independent repositories are twenty leaves in one batch.
+- **0 agents:** one edit, one answer, or coupled work.
+- **1–2 agents:** bounded research, one edit leaf, or one review.
+- **3 or more agents:** one per disjoint file set, subsystem, audit, or source (e.g. twenty repos in one batch).
 
-Never exceed host capacity: agent limits, provider rate limits, and the machine — including sibling terminals or sessions sharing the same machine. Let the host queue excess leaves rather than re-dispatching duplicates; without a queue, send what fits and the rest next batch. When a provider throttles, send fewer until it recovers. Never pad a batch or trim it to a habit.
+Never exceed host capacity: agent limits, provider rate limits, and the machine — including sibling terminals or sessions sharing the same machine. Scope host worker concurrency per usage provider: allow at least 8 concurrent workers per provider where capacity allows (e.g. 24 across 3 providers in parallel), so queuing on one provider does not block another while global capacity remains. Let the host queue excess leaves rather than re-dispatching duplicates; without a queue, send what fits and the rest next batch. When a provider throttles, send fewer until it recovers. Never pad a batch or trim it to a habit.
 
-More agents raise token and coordination cost; parallelize only when leaves need not wait, edit the same files, or contend for a scarce resource.
+Parallelize only when leaves need not wait, share files, or contend for scarce resources; more agents raise token and coordination cost.
 
 ## Capability routing
 
@@ -47,7 +47,7 @@ Map host agent names to these classes:
 
 Free or weak models never own security, legal, ambiguous architecture, user-facing creative judgment, or an unverified critical path; the primary verifies every free-model finding before use.
 
-Turn count and rework outweigh token price: escalate capability when ambiguity, blast radius, or failed attempts rise.
+Turn count and rework outweigh token price: escalate on ambiguity, blast radius, or failed attempts.
 
 ## Dispatch contract
 

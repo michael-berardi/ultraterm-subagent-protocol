@@ -4,6 +4,12 @@ All notable changes to the UltraTerm Subagent Protocol are documented here.
 The canonical version is `metadata.version` in [`SKILL.md`](SKILL.md) and
 follows [Semantic Versioning](https://semver.org/).
 
+## [1.13.0] - 2026-12-28
+
+### Changed
+- `SKILL.md`: scope host worker concurrency per usage provider (at least 8 concurrent workers per provider where capacity allows, so multiple providers run in parallel and queuing on one provider does not block another while global capacity remains).
+- `references/ultraterm.md`: update the Gauss mapping to `2.3.12` with per-provider concurrency (default 8 concurrent workers per usage provider via `--max-workers`, cap 32 per provider, within a shared process cap of `max(64, 4 × --max-workers)` bounded at 128, so queuing on one provider does not block another while global capacity remains).
+
 ## [1.12.0] - 2026-12-28
 
 ### Changed
@@ -125,6 +131,7 @@ Wording and consistency fixes; no new protocol sections.
 - First public release: routing pass, adaptive concurrency, capability
   routing, dispatch contract, integration gate and efficiency scorecard.
 
+[1.13.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/michael-berardi/ultraterm-subagent-protocol/compare/v1.9.0...v1.10.0

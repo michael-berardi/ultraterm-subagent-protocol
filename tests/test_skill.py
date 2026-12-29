@@ -106,6 +106,12 @@ class CrossFileConsistencyTests(unittest.TestCase):
             self.assertNotRegex(text, r"(?i)more than \d+ agents|at most (eight|\d+) tasks|min\(\d+", name)
             self.assertIn("host capacity", text, name)
 
+    def test_per_provider_concurrency_never_blocks_other_providers(self) -> None:
+        concurrency = SKILL.split("## Adaptive concurrency", 1)[1].split("\n## ", 1)[0]
+        self.assertRegex(concurrency, r"(?i)per usage provider")
+        self.assertRegex(concurrency, r"(?i)at least 8 concurrent workers per provider")
+        self.assertRegex(concurrency, r"(?i)queuing on one provider.*does not block another while global capacity remains")
+
     def test_runtime_mapping_keeps_single_writer_rule(self) -> None:
         self.assertIn("One writer owns each file", SKILL)
         self.assertIn("One writer owns each file", OMP)
@@ -188,7 +194,7 @@ class RecoveryContractTests(unittest.TestCase):
 
     def test_release_version_and_pinned_install_agree(self) -> None:
         version = re.search(r"(?m)^  version: (\d+\.\d+\.\d+)$", SKILL).group(1)
-        self.assertEqual(version, "1.12.0")
+        self.assertEqual(version, "1.13.0")
         self.assertIn(f"USAP_VERSION={version}", GUIDE)
         self.assertIn(f"--branch v{version}", GUIDE)
         self.assertRegex(self.changelog, rf"(?m)^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$")
@@ -448,7 +454,10 @@ class RecoveryContractTests(unittest.TestCase):
         )
         self.assertRegex(gauss, r"eager.*headless")
         self.assertIn("32 tasks per run", gauss)
-        self.assertRegex(gauss, r"default.*8 concurrent workers per process")
+        self.assertIn("Gauss (`2.3.12`)", gauss)
+        self.assertIn("8 concurrent workers per usage provider", gauss)
+        self.assertRegex(gauss, r"max\(64, 4 × `--max-workers`\) bounded at 128|max\(64, 4 × --max-workers\)` bounded at 128")
+        self.assertRegex(gauss, r"queuing on one provider does not block another while global capacity remains")
         self.assertIn("independent of Steak Pi's shared leases", gauss)
         self.assertRegex(gauss, r"`maxTurns`.*1000 per worker")
         self.assertRegex(gauss, r"boxed panel.*click to expand")
